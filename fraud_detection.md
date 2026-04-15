@@ -19,12 +19,12 @@ df.describe()
 ```python
 from sklearn.preprocessing import StandardScaler
 
-# Time 和 Amount 是原始特征，需要标准化（V1-V28 已经是 PCA 结果）
+# Time and Amount are raw features that need standardization (V1-V28 are already PCA-transformed)
 scaler = StandardScaler()
 df['Amount_scaled'] = scaler.fit_transform(df[['Amount']])
 df['Time_scaled'] = scaler.fit_transform(df[['Time']])
 
-# 丢掉原始 Time 和 Amount
+# Drop the original Time and Amount columns
 df.drop(['Time', 'Amount'], axis=1, inplace=True)
 
 print("Preprocessing done.")
@@ -269,7 +269,7 @@ plt.show()
 
 
 ```python
-# 只看跟 Class 相关性最高的前 10 个特征
+# Select the top 10 features most correlated with Class
 corr = df.corr()['Class'].drop('Class').abs().sort_values(ascending=False)
 top_features = corr.head(10).index.tolist() + ['Class']
 
@@ -292,7 +292,7 @@ plt.show()
 ```python
 from sklearn.manifold import TSNE
 
-# 采样一部分数据，不然跑太久
+# Sample a subset to keep runtime manageable
 sample = df.sample(n=5000, random_state=42)
 X_sample = sample.drop('Class', axis=1)
 y_sample = sample['Class']
@@ -321,13 +321,13 @@ plt.show()
 from imblearn.over_sampling import SMOTE
 from imblearn.under_sampling import RandomUnderSampler
 
-# 三种采样策略
+# Three sampling strategies
 strategies = {}
 
-# 1. 原始数据（不采样）
+# 1. No resampling (original class distribution)
 strategies['Original'] = (X_train, y_train)
 
-# 2. SMOTE 过采样
+# 2. SMOTE oversampling
 smote = SMOTE(random_state=42)
 X_sm, y_sm = smote.fit_resample(X_train, y_train)
 strategies['SMOTE'] = (X_sm, y_sm)
@@ -391,10 +391,10 @@ for strat_name, (X_tr, y_tr) in strategies.items():
         m = deepcopy(model)
         res = evaluate(m, X_tr, y_tr, X_test, y_test)
         results[key] = res
-        # 保存最佳组合的模型对象供后续 SHAP 使用
+        # Store the trained model for SHAP analysis
         results[key]['model'] = m
 
-print("\n✅ All 12 experiments done.")
+print("\nAll 12 experiments done.")
 ```
 
     Training: Logistic Regression + Original ...
@@ -410,7 +410,7 @@ print("\n✅ All 12 experiments done.")
     Training: XGBoost + Undersampling ...
     Training: MLP + Undersampling ...
     
-    ✅ All 12 experiments done.
+    All 12 experiments done.
 
 
 
@@ -683,7 +683,7 @@ plt.show()
 
 
 ```python
-# 取 PR-AUC 最高的组合
+# Select the combination with the highest PR-AUC
 best_key = summary.index[0]
 print(f"Best: {best_key}")
 
@@ -713,19 +713,19 @@ plt.show()
 ```python
 import shap
 
-# 取 PR-AUC 最高的组合
+# Select the combination with the highest PR-AUC
 best_key = summary.index[0]
 best_model = results[best_key]['model']
 print(f"Best model: {best_key}")
 
-# 用测试集的一个子集（SHAP 计算较慢）
+# Use a subset of the test set (SHAP computation is slow)
 X_explain = X_test.sample(n=500, random_state=42)
 
-# 创建 SHAP explainer
+# Create SHAP explainer
 explainer = shap.TreeExplainer(best_model)
 shap_values = explainer.shap_values(X_explain)
 
-# 如果是二分类，shap_values 是 list，取 fraud 类（index 1）
+# For binary classification, shap_values is a list; take the fraud class (index 1)
 if isinstance(shap_values, list):
     sv = shap_values[1]
 else:
@@ -757,15 +757,15 @@ from sklearn.cluster import KMeans, DBSCAN
 from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score
 
-# 只取欺诈样本
+# Use only fraud samples
 fraud_df = df[df['Class'] == 1].drop('Class', axis=1)
 print(f"Total fraud samples: {len(fraud_df)}")
 
-# PCA 降到 2 维用于可视化
+# Reduce to 2D with PCA for visualization
 pca = PCA(n_components=2, random_state=42)
 fraud_2d = pca.fit_transform(fraud_df)
 
-# 肘部法选 K
+# Elbow method to choose K
 inertias = []
 sil_scores = []
 K_range = range(2, 8)
@@ -803,7 +803,7 @@ plt.show()
 
 
 ```python
-best_k = 3  # 根据肘部图调整
+best_k = 3  # Adjust based on the elbow plot
 
 km_best = KMeans(n_clusters=best_k, random_state=42, n_init=10)
 cluster_labels = km_best.fit_predict(fraud_df)
@@ -819,7 +819,7 @@ plt.tight_layout()
 plt.savefig('fig_fraud_clusters.png', dpi=150)
 plt.show()
 
-# 各簇的特征均值对比
+# Compare mean feature values across clusters
 fraud_df_copy = fraud_df.copy()
 fraud_df_copy['Cluster'] = cluster_labels
 print(fraud_df_copy.groupby('Cluster').mean().T)
@@ -940,7 +940,7 @@ n_clusters = len(set(db_labels)) - (1 if -1 in db_labels else 0)
 n_noise = list(db_labels).count(-1)
 print(f"DBSCAN: {n_clusters} clusters, {n_noise} noise points")
 
-# 可视化对比 K-means vs DBSCAN
+# Visualize comparison: K-Means vs DBSCAN
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 axes[0].scatter(fraud_2d[:, 0], fraud_2d[:, 1], c=cluster_labels, cmap='tab10', s=20, alpha=0.7)
 axes[0].set_title(f'K-means (K={best_k})')
