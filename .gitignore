@@ -1,0 +1,17 @@
+# Dataset (too large for git; see README for download)
+creditcard.csv
+
+# Planning notes
+PLAN.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
